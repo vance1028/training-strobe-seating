@@ -1,0 +1,189 @@
+{
+  "parameters": {
+    "seats": {
+      "west": {
+        "light": true,
+        "groups": [
+          "g1",
+          "g2"
+        ]
+      },
+      "east": {
+        "light": false,
+        "groups": [
+          "g3",
+          "g4"
+        ]
+      }
+    },
+    "reserve": {
+      "count": 1,
+      "window": [
+        12,
+        28
+      ],
+      "lightUse": 12,
+      "mixedUse": 11
+    },
+    "minimum": {
+      "timely": 24,
+      "delayAllowedUntil": 39
+    },
+    "group": {
+      "g1": "visual",
+      "g2": "either",
+      "g3": "haptic",
+      "g4": "haptic"
+    },
+    "alternate": {
+      "point": "west",
+      "mixedSupports": [
+        "g2",
+        "g4"
+      ],
+      "visualSupports": [
+        "g1",
+        "g2"
+      ],
+      "excludesSameSlot": true
+    },
+    "deliveryAt": 25,
+    "stillValid": {
+      "haptic": [
+        "g3"
+      ],
+      "visual": []
+    }
+  },
+  "devices": [
+    {
+      "id": "legacy",
+      "mode": "line",
+      "boot": 2,
+      "history": 5,
+      "receipts": 1
+    },
+    {
+      "id": "optical",
+      "mode": "binary",
+      "boot": 3,
+      "history": 6,
+      "receipts": 2
+    },
+    {
+      "id": "haptic",
+      "mode": "udp",
+      "boot": 4,
+      "history": 7,
+      "receipts": 3
+    },
+    {
+      "id": "floor",
+      "mode": "line",
+      "boot": 5,
+      "history": 5,
+      "receipts": 1
+    },
+    {
+      "id": "checkpoint",
+      "mode": "binary",
+      "boot": 6,
+      "history": 6,
+      "receipts": 2
+    }
+  ],
+  "events": [
+    [
+      5,
+      "legacy",
+      "screen",
+      {
+        "panel": "east-old",
+        "boot": 4,
+        "page": 1,
+        "flashAt": 5,
+        "optical": false
+      }
+    ],
+    [
+      7,
+      "floor",
+      "seat",
+      {
+        "group": "g2",
+        "row": "west",
+        "arrivedFrom": 6,
+        "arrivedTo": 9
+      }
+    ],
+    [
+      9,
+      "haptic",
+      "wear",
+      {
+        "device": "b3",
+        "group": "g3",
+        "stage": "wearing",
+        "actualAt": 9
+      }
+    ],
+    [
+      12,
+      "optical",
+      "screen",
+      {
+        "panel": "east-old",
+        "boot": 4,
+        "page": 1,
+        "flashAt": 12,
+        "optical": true
+      }
+    ],
+    [
+      15,
+      "haptic",
+      "haptic",
+      {
+        "device": "b3",
+        "round": "r1",
+        "track": "start",
+        "from": 13,
+        "to": 15,
+        "actual": true
+      }
+    ],
+    [
+      19,
+      "checkpoint",
+      "checkpoint",
+      {
+        "group": "g1",
+        "round": "r1",
+        "at": 19,
+        "seenBy": "t9"
+      }
+    ],
+    [
+      20,
+      "floor",
+      "seat",
+      {
+        "group": "g4",
+        "row": "east",
+        "arrivedFrom": 16,
+        "arrivedTo": 20
+      }
+    ],
+    [
+      23,
+      "haptic",
+      "wear",
+      {
+        "device": "b4",
+        "group": "g4",
+        "stage": "unconfirmed",
+        "actualAt": 23
+      }
+    ]
+  ]
+}
