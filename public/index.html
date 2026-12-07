@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无声疏散演练 · 本地提示与复盘台</title>
+<style>
+  :root {
+    --bg:#0f1420; --panel:#182033; --panel2:#1f2a44; --line:#2c3a5c;
+    --txt:#e8edf9; --muted:#9fb0d0; --accent:#5ec8ff; --ok:#3ddc97; --warn:#ffce5c;
+    --bad:#ff6b6b; --wait:#8ea2ff; --chip:#243150;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; align-items:center; gap:14px; padding:10px 18px; background:linear-gradient(90deg,#141c30,#1b2742); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:700; letter-spacing:.5px; }
+  header .sub { color:var(--muted); font-size:12px; }
+  .clock { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--accent); font-weight:700; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font-size:11px; padding:2px 8px; border-radius:999px; background:var(--chip); border:1px solid var(--line); color:var(--muted); }
+  .chip.on { color:var(--ok); border-color:#2f6b54; }
+  .chip.off { color:var(--bad); border-color:#6b2f3a; }
+  nav { display:flex; gap:4px; padding:8px 18px 0; background:var(--bg); }
+  nav button { background:transparent; color:var(--muted); border:1px solid transparent; border-bottom:none; padding:8px 16px; border-radius:8px 8px 0 0; cursor:pointer; font-size:14px; }
+  nav button.active { background:var(--panel); color:var(--txt); border-color:var(--line); font-weight:700; }
+  main { padding:16px 18px 60px; max-width:1280px; margin:0 auto; }
+  .tab { display:none; } .tab.active { display:block; }
+  .grid { display:grid; gap:14px; }
+  .grid.cols-2 { grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--accent); display:flex; align-items:center; gap:8px; }
+  .card h3 { font-size:13px; margin:12px 0 6px; color:var(--txt); }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
+  input,select,textarea { width:100%; background:var(--bg); border:1px solid var(--line); color:var(--txt); border-radius:7px; padding:7px 9px; font-size:13px; }
+  input:focus,select:focus { outline:none; border-color:var(--accent); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:end; }
+  .row > div { flex:1; min-width:110px; }
+  button.btn { background:var(--accent); color:#06223a; border:none; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; font-size:13px; }
+  button.btn.secondary { background:var(--panel2); color:var(--txt); border:1px solid var(--line); }
+  button.btn.warn { background:var(--warn); color:#3a2c00; }
+  button.btn.danger { background:var(--bad); color:#2a0606; }
+  button.btn:disabled { opacity:.45; cursor:not-allowed; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th,td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; white-space:nowrap; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .b-complete { background:rgba(61,220,151,.16); color:var(--ok); border:1px solid #2f6b54; }
+  .b-awaiting { background:rgba(142,162,255,.16); color:var(--wait); border:1px solid #3a4a8a; }
+  .b-provisional { background:rgba(255,206,92,.16); color:var(--warn); border:1px solid #7a6220; }
+  .b-departed { background:rgba(159,176,208,.16); color:var(--muted); border:1px solid #46536f; }
+  .b-not { background:rgba(255,107,107,.14); color:var(--bad); border:1px solid #6b2f3a; }
+  .muted { color:var(--muted); }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
+  pre.report { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; max-height:520px; overflow:auto; font-size:12px; }
+  .plan { border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--panel2); }
+  .plan.active { border-color:var(--ok); box-shadow:0 0 0 1px var(--ok) inset; }
+  .cond { font-size:12px; color:var(--muted); margin:3px 0; padding-left:16px; position:relative; }
+  .cond::before { content:'·'; position:absolute; left:6px; color:var(--accent); }
+  .toast { position:fixed; right:18px; bottom:18px; background:var(--panel2); border:1px solid var(--accent); color:var(--txt); padding:10px 16px; border-radius:10px; box-shadow:0 8px 30px #0008; max-width:420px; display:none; z-index:50; }
+  .toast.err { border-color:var(--bad); }
+  .pill { font-size:11px; background:var(--chip); border:1px solid var(--line); border-radius:6px; padding:1px 7px; margin:1px 2px; display:inline-block; }
+  details { margin:4px 0; } summary { cursor:pointer; color:var(--accent); font-size:12px; }
+  .scroll { overflow:auto; max-height:420px; }
+  .footer-note { color:var(--muted); font-size:12px; margin-top:18px; border-top:1px dashed var(--line); padding-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🚇 无声疏散演练 · 本地提示触达与复盘台</h1>
+    <div class="sub">仅接本机模拟灯屏 / 光学端 / 触觉终端 / 登记端 / 指导员手持台 · 不用于真实疏散</div>
+  </div>
+  <div class="chips" id="devChips"></div>
+  <div class="clock">时钟 <span id="clock">0</span></div>
+</header>
+<nav>
+  <button data-tab="handheld" class="active">📱 指导员手持台</button>
+  <button data-tab="terminal">🧰 现场终端操作</button>
+  <button data-tab="evidence">🔎 证据与换座分析</button>
+</nav>
+<main>
+  <!-- ================= 指导员 ================= -->
+  <section class="tab active" id="tab-handheld">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>① 备用提示资源（唯一一套接收设备）</h2>
+        <div id="allocState" class="muted">加载中…</div>
+        <div class="grid cols-2" style="margin-top:10px">
+          <div class="plan" id="plan-light">
+            <h3>配置为临时光屏 <span class="pill">light</span></h3>
+            <div class="muted" id="plan-light-desc"></div>
+            <div id="plan-light-conds"></div>
+            <button class="btn" style="margin-top:8px" onclick="allocate('light')">交给临时光屏（覆盖 west 视觉座区）</button>
+          </div>
+          <div class="plan" id="plan-mixed">
+            <h3>配置为双方式签到终端 <span class="pill">mixed</span></h3>
+            <div class="muted" id="plan-mixed-desc"></div>
+            <div id="plan-mixed-conds"></div>
+            <button class="btn secondary" style="margin-top:8px" onclick="allocate('mixed')">交给双方式终端（补足不确定群体触觉）</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div><label>关联回合</label><input id="allocRound" value="r2"></div>
+          <div style="flex:0"><button class="btn warn" onclick="releaseAlloc()">释放资源（解除互斥）</button></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>② 向同一批参与者下发新回合</h2>
+        <div class="row">
+          <div><label>回合号</label><input id="roundId" value="r2"></div>
+          <div><label>必要阶段 track</label><input id="roundTrack" value="start"></div>
+          <div><label>下发时钟 at（留空=当前）</label><input id="roundAt" type="number" placeholder="当前时钟"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" onclick="issueRound()">📡 实际发新回合（向各终端发请求）</button>
+          <button class="btn secondary" onclick="refresh()">刷新名册</button>
+        </div>
+        <p class="muted" style="margin-top:8px">分段由当前资源配置与现场参数自动生成：光屏分支 / 双方式分支 / 既有腕带 / 重新领带 / 独立边界。</p>
+        <h3>回合列表</h3>
+        <div id="roundList" class="scroll"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>③ 同轮名册：完整提示 / 等待何种确认 / 离开者溯源
+        <button class="btn secondary" style="margin-left:auto" onclick="runDebrief()">生成正式复盘</button>
+        <select id="debriefRound" style="width:auto;display:inline-block" onchange="loadDebrief()"></select>
+      </h2>
+      <div id="roster"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>④ 正式复盘报告</h2>
+      <div id="debriefSummary"></div>
+      <div id="debriefReport"></div>
+    </div>
+  </section>
+
+  <!-- ================= 现场终端 ================= -->
+  <section class="tab" id="tab-terminal">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>座区登记端（换座 / 到达不确定窗口）</h2>
+        <div class="row">
+          <div><label>组 group</label><input id="seatGroup" value="g2"></div>
+          <div><label>座区 row</label><input id="seatRow" value="west"></div>
+        </div>
+        <div class="row">
+          <div><label>arrivedFrom</label><input id="seatFrom" type="number" value="6"></div>
+          <div><label>arrivedTo</label><input id="seatTo" type="number" value="9"></div>
+        </div>
+        <button class="btn" style="margin-top:10px" onclick="postField('seat', seatBody())">上报换座记录</button>
+      </div>
+
+      <div class="card">
+        <h2>腕带出借 / 佩戴确认 / 归还（触觉终端）</h2>
+        <div class="row">
+          <div><label>腕带/终端 device</label><input id="wearDevice" value="b5"></div>
+          <div><label>绑定组 group</label><input id="wearGroup" value="g4"></div>
+          <div><label>阶段 stage</label>
+            <select id="wearStage"><option value="unconfirmed">unconfirmed（出借待确认）</option><option value="wearing" selected>wearing（确认佩戴）</option><option value="bound">bound（终端绑定）</option><option value="returned">returned（归还）</option></select>
+          </div>
+          <div><label>真实时间 actualAt</label><input id="wearAt" type="number" value="27"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" onclick="postField('wear', wearBody())">上报腕带来件</button>
+          <button class="btn danger" onclick="quickReturn()">快捷：归还该腕带</button>
+          <button class="btn secondary" onclick="cueFromWearForm()">对该腕带补发同轮提示</button>
+        </div>
+        <p class="muted" style="margin-top:6px">重新领带并上报 wearing 后，用“补发同轮提示”把当前回合（<span id="cueRoundHint">r2</span>）的 start 元素发给该腕带；这不是新回合。</p>
+      </div>
+
+      <div class="card">
+        <h2>触觉实际振动（本轮模式 / 区间 / actual）</h2>
+        <div class="row">
+          <div><label>device</label><input id="hDevice" value="b3"></div>
+          <div><label>round</label><input id="hRound" value="r2"></div>
+          <div><label>track</label><input id="hTrack" value="start"></div>
+          <div><label>mode</label><input id="hMode" value="pulse"></div>
+        </div>
+        <div class="row">
+          <div><label>from</label><input id="hFrom" type="number" value="29"></div>
+          <div><label>to</label><input id="hTo" type="number" value="31"></div>
+          <div style="flex:0"><label>&nbsp;</label><label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input type="checkbox" id="hActual" checked style="width:auto"> actual=true</label></div>
+        </div>
+        <button class="btn" style="margin-top:10px" onclick="postField('haptic', hapticBody())">上报实振区间</button>
+      </div>
+
+      <div class="card">
+        <h2>灯屏自报（老屏：页号/flashAt，可未证实）</h2>
+        <div class="row">
+          <div><label>panel</label><input id="sPanel" value="east-old"></div>
+          <div><label>panel boot</label><input id="sBoot" type="number" value="4"></div>
+          <div><label>page</label><input id="sPage" type="number" value="2"></div>
+          <div><label>flashAt</label><input id="sFlash" type="number" value="26"></div>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <div style="flex:0"><label>&nbsp;</label><label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input type="checkbox" id="sOptical" style="width:auto"> 自报带 optical</label></div>
+          <button class="btn secondary" onclick="postField('screen', screenBody(false))">老屏上报</button>
+        </div>
+        <h2 style="margin-top:14px">独立光学端确认实际亮灭</h2>
+        <div class="row">
+          <div><label>panel</label><input id="oPanel" value="reserve-west"></div>
+          <div><label>panel boot</label><input id="oBoot" type="number" value="1"></div>
+          <div><label>page</label><input id="oPage" type="number" value="2"></div>
+          <div><label>flashAt</label><input id="oFlash" type="number" value="28"></div>
+        </div>
+        <button class="btn" style="margin-top:10px" onclick="postField('optical', opticalBody())">光学确认亮屏</button>
+      </div>
+
+      <div class="card">
+        <h2>到点登记端（到达证明，不替代中途可达性）</h2>
+        <div class="row">
+          <div><label>group</label><input id="cGroup" value="g1"></div>
+          <div><label>round</label><input id="cRound" value="r2"></div>
+          <div><label>at</label><input id="cAt" type="number" value="36"></div>
+          <div><label>seenBy</label><input id="cSeen" value="t9"></div>
+        </div>
+        <button class="btn" style="margin-top:10px" onclick="postField('checkpoint', checkpointBody())">上报到点</button>
+      </div>
+
+      <div class="card">
+        <h2>链路控制（断线 / 恢复 / 重启 / 丢回执 / 时钟）</h2>
+        <div class="row">
+          <div><label>设备</label>
+            <select id="ctlDevice"><option>legacy</option><option>optical</option><option>haptic</option><option>floor</option><option>checkpoint</option><option>reserve</option></select>
+          </div>
+          <div><label>advance to</label><input id="ctlTo" type="number" value="25"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn warn" onclick="ctl('advance',{to:Number(document.getElementById('ctlTo').value)})">推进时钟</button>
+          <button class="btn danger" onclick="ctl('isolate')">区/设备断线</button>
+          <button class="btn" onclick="ctl('resume')">恢复</button>
+          <button class="btn secondary" onclick="ctl('restart')">重启(新代次)</button>
+          <button class="btn secondary" onclick="ctl('drop-reply')">丢一次回执</button>
+        </div>
+        <h3>设备已收请求 commands</h3>
+        <button class="btn secondary" onclick="loadCommands()">刷新 commands</button>
+        <pre class="report" id="commandsOut" style="max-height:220px">（未加载）</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 证据 ================= -->
+  <section class="tab" id="tab-evidence">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>换座连续性分析</h2>
+        <div id="continuity"></div>
+      </div>
+      <div class="card">
+        <h2>备用资源 / 腕带状态</h2>
+        <div id="allocStatus2"></div>
+        <h3>腕带与终端</h3><div class="scroll" id="bands"></div>
+      </div>
+      <div class="card">
+        <h2>显示事件与光学聚合</h2><div class="scroll" id="episodes"></div>
+      </div>
+      <div class="card">
+        <h2>触觉来件 / 到点 / 缺口</h2><div class="scroll" id="rawLists"></div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h2>总账快照 <button class="btn secondary" style="margin-left:auto" onclick="refresh()">刷新</button></h2>
+        <pre class="report" id="rawState" style="max-height:360px"></pre>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer-note">
+    时间口径：<b>received.at</b>=设备收到请求（接收时间）；screen.flashAt + 光学确认 / haptic.from–to(actual=true)=设备实际发出；
+    seat.arrivedFrom–arrivedTo=人所在区域的不确定到达窗口；checkpoint.at=到点。服务默认 1.5s 轮询，也可接 <span class="mono">/api/events</span> SSE。
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null, debriefCache = {};
+
+function toast(msg, isErr) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast' + (isErr ? ' err' : ''); t.style.display = 'block';
+  clearTimeout(t._timer); t._timer = setTimeout(() => { t.style.display = 'none'; }, 4200);
+}
+async function api(path, opts) {
+  const res = await fetch(path, { headers: { 'content-type': 'application/json' }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function badge(state) {
+  const map = { complete:['b-complete','完整'], 'awaiting-confirmation':['b-awaiting','待确认'], provisional:['b-provisional','不确定'], departed:['b-departed','已离开'], 'not-covered':['b-not','未达'] };
+  const [cls, txt] = map[state] ?? ['b-not', state];
+  return `<span class="badge ${cls}">${txt}</span>`;
+}
+function fmtTime(t) { return t == null ? '—' : t; }
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); $('tab-' + b.dataset.tab).classList.add('active');
+  refresh();
+});
+
+// ---- 现场表单 body 构造 ----
+const num = (id) => Number($(id).value);
+function seatBody(){ return { group:$('seatGroup').value, row:$('seatRow').value, arrivedFrom:num('seatFrom'), arrivedTo:num('seatTo') }; }
+function wearBody(){ return { device:$('wearDevice').value, group:$('wearGroup').value, stage:$('wearStage').value, actualAt:num('wearAt') }; }
+function hapticBody(){ return { device:$('hDevice').value, round:$('hRound').value, track:$('hTrack').value, mode:$('hMode').value||undefined, from:num('hFrom'), to:num('hTo'), actual:$('hActual').checked }; }
+function screenBody(optical){ return { panel:$('sPanel').value, boot:num('sBoot'), page:num('sPage'), flashAt:num('sFlash'), optical: optical ?? $('sOptical').checked, device:'legacy' }; }
+function opticalBody(){ return { panel:$('oPanel').value, boot:num('oBoot'), page:num('oPage'), flashAt:num('oFlash') }; }
+function checkpointBody(){ return { group:$('cGroup').value, round:$('cRound').value, at:num('cAt'), seenBy:$('cSeen').value }; }
+
+async function postField(kind, body) {
+  try { await api('/api/field/' + kind, { method:'POST', body: JSON.stringify(body) }); toast('已上报：' + kind + '，事件经终端协议回流'); await refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+async function quickReturn() {
+  $('wearStage').value = 'returned';
+  await postField('wear', wearBody());
+}
+async function ctl(op, extra) {
+  try {
+    const body = op === 'advance' ? { op:'advance', to: extra.to } : { op, device:$('ctlDevice').value };
+    if (op === 'advance') await api('/api/field/advance', { method:'POST', body: JSON.stringify({ to: extra.to }) });
+    else await api('/api/field/control', { method:'POST', body: JSON.stringify(body) });
+    toast('控制操作已执行：' + op); await refresh();
+  } catch (e) { toast(e.message, true); }
+}
+async function loadCommands() {
+  try { const d = await api('/api/commands'); $('commandsOut').textContent = JSON.stringify(d.commands ?? d, null, 2); }
+  catch (e) { $('commandsOut').textContent = e.message; }
+}
+
+// ---- 指导员动作 ----
+async function allocate(mode) {
+  try {
+    const d = await api('/api/allocation', { method:'POST', body: JSON.stringify({ mode, roundId:$('allocRound').value || 'r2', at: state?.clock }) });
+    toast('备用资源已配置为 ' + (mode==='light' ? '临时光屏' : '双方式终端'));
+    await refresh();
+  } catch (e) { toast(e.message, true); }
+}
+async function releaseAlloc() {
+  await api('/api/allocation/release', { method:'POST', body: JSON.stringify({ at: state?.clock }) });
+  toast('备用资源已释放'); await refresh();
+}
+async function issueRound() {
+  const body = { id:$('roundId').value.trim() || undefined, track:$('roundTrack').value || 'start' };
+  if ($('roundAt').value !== '') body.at = num('roundAt');
+  try { const v = await api('/api/rounds', { method:'POST', body: JSON.stringify(body) }); toast('回合 ' + v.round.id + ' 已下发并向终端发送请求'); $('debriefRound').value = v.round.id; await refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+async function cueGroup(rid, group, band, channel) {
+  try {
+    await api(`/api/rounds/${encodeURIComponent(rid)}/dispatch`, {
+      method: 'POST', body: JSON.stringify({ group, band, channel: channel || 'haptic' }),
+    });
+    toast(`已向 ${band} 补发回合 ${rid} 的同轮提示`);
+    await refresh();
+  } catch (e) { toast(e.message, true); }
+}
+async function cueFromWearForm() {
+  const rid = $('debriefRound').value || $('roundId').value || 'r2';
+  const channel = $('wearStage').value === 'bound' ? 'mixed' : 'haptic';
+  await cueGroup(rid, $('wearGroup').value, $('wearDevice').value, channel);
+}
+async function runDebrief() {
+  const rid = $('debriefRound').value || $('roundId').value;
+  try { const r = await api('/api/debrief', { method:'POST', body: JSON.stringify({ roundId: rid }) }); debriefCache[rid] = r; renderDebrief(r); toast('复盘已生成：' + rid); }
+  catch (e) { toast(e.message, true); }
+}
+async function loadDebrief() {
+  const rid = $('debriefRound').value; if (!rid) return;
+  try { const r = await api('/api/debrief/' + encodeURIComponent(rid)); debriefCache[rid] = r; renderDebrief(r); } catch {}
+}
+
+// ---- 渲染 ----
+function renderHealth(h) {
+  $('clock').textContent = h.clock ?? state?.clock ?? 0;
+  const chips = Object.entries(h.devices ?? {}).map(([id,d]) =>
+    `<span class="chip ${d.connected ? 'on' : 'off'}">${id}·${d.mode}·${d.connected?'在线':'断开'}${d.boot!=null?'/b'+d.boot:''}</span>`).join('');
+  $('devChips').innerHTML = chips + `<span class="chip ${h.control?'on':'off'}">控制端${h.control?'已连':'未连'}</span>`;
+}
+function renderPlans(plans) {
+  if (!plans) return;
+  for (const p of plans.plans ?? []) {
+    const el = $('plan-' + (p.key === 'reserve-light' ? 'light' : 'mixed'));
+    if (!el) continue;
+    el.querySelector('.muted').textContent = (p.title || '') + '；支持：' + (p.supports||[]).join(', ');
+    el.querySelector('#' + (p.key==='reserve-light'?'plan-light-conds':'plan-mixed-conds')).innerHTML =
+      (p.independentSegments ?? []).flatMap(s => s.minConditions ?? []).map(c => `<div class="cond">${esc(c)}</div>`).join('');
+  }
+}
+function renderAlloc() {
+  const a = state.activeAllocation;
+  const txt = a
+    ? `<div class="ok">● 占用中：${a.id} → <b>${a.mode==='light'?'临时光屏':'双方式终端'}</b>（点 ${esc(a.point)}，支持 ${(a.supports||[]).join(',')}，@${a.allocatedAt}）</div>`
+    : `<div class="muted">○ 备用接收设备空闲（count=${state.params.reserve.count}，窗口 [${state.params.reserve.window[0]}, ${state.params.reserve.window[1]}]）</div>`;
+  $('allocState').innerHTML = txt; $('allocStatus2').innerHTML = txt;
+  $('plan-light').classList.toggle('active', a?.mode==='light');
+  $('plan-mixed').classList.toggle('active', a?.mode==='mixed');
+}
+function renderRounds() {
+  const rounds = state.rounds ?? [];
+  $('roundList').innerHTML = rounds.map(r =>
+    `<div style="padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" onclick="selectRound('${r.id}')">
+       <b>${esc(r.id)}</b> <span class="pill">${r.origin==='issued'?'指导员下发':'现场观测'}</span>
+       <span class="pill">track=${esc(r.track)}</span> <span class="muted">@${fmtTime(r.issuedAt)} · ${r.status}</span>
+       <div class="muted">分段：${r.segments.map(s=>esc(s.id)).join(' / ') || '无（按组默认）'}</div>
+     </div>`).join('') || '<span class="muted">暂无回合</span>';
+  const sel = $('debriefRound');
+  const cur = sel.value;
+  sel.innerHTML = rounds.map(r => `<option value="${esc(r.id)}">${esc(r.id)}</option>`).join('');
+  if (cur && rounds.some(r => r.id === cur)) sel.value = cur;
+  else if (rounds.length) sel.value = rounds[rounds.length-1].id;
+}
+window.selectRound = (id) => { $('debriefRound').value = id; loadRoster(id); loadDebrief(); };
+
+async function loadRoster(rid) {
+  if (!rid) { $('roster').innerHTML = '<span class="muted">暂无回合</span>'; return; }
+  try { const v = await api('/api/rounds/' + encodeURIComponent(rid)); renderRosterView(rid, v.roster, v.round); }
+  catch (e) { $('roster').innerHTML = '<span class="bad">' + esc(e.message) + '</span>'; }
+}
+function renderRosterView(rid, roster, round) {
+  const rows = roster.map(g => {
+    const paths = (g.completePaths ?? []).map(p => `<span class="pill ok">${p.channel}@${p.decisiveAt}${p.target?.panel?'/'+p.target.panel+' p'+p.target.page:''}${p.timeClass==='late'?'·迟':''}</span>`).join('');
+    const awaitTxt = g.awaiting ? `<div class="warn">等待 ${esc(g.awaiting.channel)}/${esc(g.awaiting.kind)}：${esc(g.awaiting.detail)}
+      ${(g.awaiting.device || g.awaiting.target?.band) ? `<button class="btn secondary" style="padding:3px 10px;margin-top:4px" onclick="cueGroup('${rid}','${g.group}','${esc(g.awaiting.device || g.awaiting.target.band)}','${g.awaiting.channel==='mixed'?'mixed':'haptic'}')">向 ${esc(g.awaiting.device || g.awaiting.target.band)} 补发同轮提示</button>` : ''}
+    </div>` : '';
+    const prov = g.departed ? `<details><summary>离开溯源（${g.provenance?.length??0}）</summary><div class="mono muted">${esc(JSON.stringify(g.provenance, null, 1))}</div></details>` : '';
+    const arr = (g.arrivals ?? []).map(a => `<span class="pill">到点@${a.at}${a.timeClass==='late'?'·迟':''}</span>`).join('');
+    return `<tr>
+      <td><b>${esc(g.group)}</b><div class="muted">${esc(g.profile)} / ${esc(g.zone ?? '?')}</div></td>
+      <td>${esc(g.segmentId ?? '—')}</td>
+      <td>${badge(g.state)}<div class="muted">${esc(g.verdict)}</div></td>
+      <td>${g.qualified ? `<b class="ok">${esc(g.mode)}</b> <span class="pill">${esc(g.timeClass)}</span>` : '<span class="muted">—</span>'} <div>${paths}</div></td>
+      <td>${awaitTxt}<div style="margin-top:4px">${arr}</div>${prov}
+        ${g.reasons?.length ? `<details><summary class="bad">未认定原因</summary><div class="mono">${g.reasons.map(esc).join('<br>')}</div></details>` : ''}
+      </td></tr>`;
+  }).join('');
+  $('roster').innerHTML = `<div class="scroll"><table><thead><tr><th>组</th><th>分段</th><th>状态</th><th>合格通路/时序</th><th>等待与溯源</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function renderDebrief(r) {
+  $('debriefSummary').innerHTML = `<div class="row" style="gap:10px">
+    <span class="pill">完整 ${r.summary.complete}/${r.summary.total}</span>
+    <span class="pill ok">及时 ${r.summary.confirmedTimely}</span>
+    <span class="pill warn">延迟接受 ${r.summary.confirmedLate}</span>
+    <span class="pill">待确认 ${r.summary.awaiting}</span>
+    <span class="pill warn">不确定 ${r.summary.provisional}</span>
+    <span class="pill">离开 ${r.summary.departed}</span>
+    <span class="pill bad">未达 ${r.summary.notReached}</span></div>`;
+  let html = '<table><thead><tr><th>分段</th><th>通道</th><th>范围</th><th>最低条件核验</th><th>组状态</th></tr></thead><tbody>';
+  for (const s of r.segments ?? []) {
+    html += `<tr><td><b>${esc(s.id)}</b></td><td>${esc(s.channel)}</td><td>${(s.scopeGroups??[]).map(esc).join(',')}</td>
+      <td>${s.minConditions.map(c => `<div class="${c.met?'ok':'bad'}">${c.met?'✓':'✗'} ${esc(c.text)}</div>`).join('')}</td>
+      <td>${s.groups.map(g => `${esc(g.group)}:${badge(g.state)}`).join('<br>')}</td></tr>`;
+  }
+  html += '</tbody></table>';
+  // 文本式明细
+  html += '<h3>逐组证据链</h3><pre class="report">' + esc(debriefText(r)) + '</pre>';
+  $('debriefReport').innerHTML = html;
+}
+function debriefText(r) {
+  const L = [`复盘 ${r.roundId} @时钟${r.generatedAt}：${r.rule}`];
+  for (const g of r.groups) {
+    L.push(`[${g.verdict}] ${g.group} profile=${g.profile} zone=${g.zone} segment=${g.segmentId ?? '-'} mode=${g.mode ?? '-'} ${g.timeClass ?? ''}`);
+    for (const b of g.completeBundles ?? []) L.push(`  合格束 ${b.channel} ${JSON.stringify(b.target)} @${b.decisiveAt} ${b.timeClass}`);
+    for (const a of g.arrivals ?? []) L.push(`  到点 @${a.at} seenBy=${a.seenBy}（仅到达）`);
+    if (g.awaiting) L.push(`  等待 ${g.awaiting.channel}/${g.awaiting.kind}: ${g.awaiting.detail}`);
+    if (g.departed) L.push(`  离开溯源: ${JSON.stringify(g.provenance)}`);
+    if (g.reasons?.length) L.push(`  原因: ${g.reasons.join('；')}`);
+  }
+  return L.join('\n');
+}
+
+// ---- 证据页 ----
+function renderEvidence(s) {
+  $('continuity').innerHTML = (s.continuity ?? []).map(c => `
+    <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px dashed var(--line)">
+      <b>${esc(c.group)}</b> · 模式 <span class="pill ${c.continuousCoverage===false?'bad':'ok'}">${esc(c.pattern)}</span>
+      <div class="muted">${esc(c.summary)}</div>
+      <table><thead><tr><th>t</th><th>面板/来源</th><th>证实</th><th>在场</th><th>判定</th></tr></thead><tbody>
+      ${c.rows.map(r => `<tr><td>${r.time}</td><td>${esc(r.panel)}<div class="muted">${esc(r.source)}</div></td>
+        <td>${r.verified?'<span class="ok">光学证实</span>':'<span class="warn">未证实</span>'}</td>
+        <td>${r.presence.status}${r.presence.zone?'@'+esc(r.presence.zone):''}</td><td>${esc(r.view)}</td></tr>`).join('')}
+      </tbody></table>
+      ${c.gaps.map(g => `<div class="bad" style="font-size:12px">缺口：${esc(g.reason)}</div>`).join('')}
+    </div>`).join('') || '<span class="muted">暂无换座记录</span>';
+
+  $('bands').innerHTML = '<table><thead><tr><th>device</th><th>组</th><th>阶段</th><th>真实时间</th><th>当前绑定</th></tr></thead><tbody>' +
+    (s.wristbands ?? []).map(w => `<tr><td class="mono">${esc(w.device)}</td><td>${esc(w.group ?? '—')}</td><td>${esc(w.stage)}</td><td>${fmtTime(w.actualAt)}</td>
+      <td>${w.binding?.confirmedWearing ? '<span class="ok">确认佩戴</span>' : w.binding?.returned ? '<span class="bad">已归还</span>' : '<span class="warn">待确认</span>'}</td></tr>`).join('') + '</tbody></table>';
+
+  $('episodes').innerHTML = '<table><thead><tr><th>面板</th><th>页/代次</th><th>自报@</th><th>光学@</th><th>确认</th><th>回合锚点</th></tr></thead><tbody>' +
+    (s.displayEpisodes ?? []).map(e => `<tr><td>${esc(e.panel)}</td><td>${e.page}/${e.panelBoot}</td><td>${fmtTime(e.claimedFlashAt)}</td><td>${fmtTime(e.confirmedFlashAt)}</td>
+      <td>${e.confirmed?'<span class="ok">是</span>':'<span class="bad">否</span>'}</td>
+      <td>${e.anchor ? esc(e.anchor.roundId + ' track=' + e.anchor.track) : '<span class="muted">无回合关联</span>'}</td></tr>`).join('') + '</tbody></table>';
+
+  $('rawLists').innerHTML = `
+    <h3>触觉来件（${s.hapticRecords.length}）</h3><pre class="report" style="max-height:180px">${esc(JSON.stringify(s.hapticRecords.map(h=>({d:h.device,r:h.round,t:h.track,iv:[h.from,h.to],actual:h.actual,mode:h.mode})),null,1))}</pre>
+    <h3>到点（${s.checkpointRecords.length}）</h3><pre class="report" style="max-height:140px">${esc(JSON.stringify(s.checkpointRecords.map(c=>({g:c.group,r:c.round,at:c.at,by:c.seenBy})),null,1))}</pre>
+    <h3>读回缺口/代次（${s.gaps.length}）</h3><pre class="report" style="max-height:100px">${esc(JSON.stringify(s.gaps,null,1))}</pre>`;
+  $('rawState').textContent = JSON.stringify({ clock:s.clock, validCoverage:s.validCoverage, ledgerCount:s.ledgerCount, allocations:s.allocations, seatRecords:s.seatRecords }, null, 2);
+}
+
+async function refresh() {
+  try {
+    const [h, s, plans] = await Promise.all([
+      api('/api/health'), api('/api/state'), api('/api/plans?round=' + encodeURIComponent($('allocRound').value || 'r2')),
+    ]);
+    state = s; renderHealth(h); renderPlans(plans); renderAlloc(); renderRounds(); renderEvidence(s);
+    const rid = $('debriefRound').value || (s.rounds.at(-1)?.id);
+    if (rid) { await loadRoster(rid); if (debriefCache[rid]) renderDebrief(debriefCache[rid]); else loadDebrief(); }
+  } catch (e) { /* 服务未就绪时静默，轮询继续 */ }
+}
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

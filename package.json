@@ -7,6 +7,11 @@
   },
   "scripts": {
     "test": "node --test",
-    "fixture": "node tools/fixture.mjs"
+    "fixture": "node tools/fixture.mjs",
+    "start": "node server.mjs",
+    "demo": "node tools/demo.mjs",
+    "demo:light": "node tools/demo.mjs --branch light",
+    "demo:mixed": "node tools/demo.mjs --branch mixed",
+    "cli": "node tools/drill-cli.mjs"
   }
 }

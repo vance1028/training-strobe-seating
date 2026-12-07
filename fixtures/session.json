@@ -53,6 +53,24 @@
         "g3"
       ],
       "visual": []
+    },
+    "geometry": {
+      "panels": {
+        "east-old": {
+          "coversZones": [
+            "west"
+          ],
+          "boundary": true,
+          "label": "东西座区分界旧屏（朝向有视觉条件的 west 座区，切页待证实）"
+        },
+        "reserve-west": {
+          "coversZones": [
+            "west"
+          ],
+          "boundary": false,
+          "label": "备用临时光屏（west 视觉座区）"
+        }
+      }
     }
   },
   "devices": [
